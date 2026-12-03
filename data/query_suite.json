@@ -1,0 +1,194 @@
+{
+  "version": 2,
+  "description": "Curated read-only queries for local SQL agent exploration. No expected timings or performance claims are included.",
+  "queries": [
+    {
+      "id": "Q001",
+      "category": "filters",
+      "difficulty": "easy",
+      "description": "Filter orders by status.",
+      "sql": "SELECT order_id, order_date, total_amount FROM orders WHERE status = 'paid' LIMIT 100"
+    },
+    {
+      "id": "Q002",
+      "category": "filters",
+      "difficulty": "easy",
+      "description": "Filter customers by region.",
+      "sql": "SELECT customer_id, email FROM customers WHERE region = 'north' ORDER BY customer_id LIMIT 100"
+    },
+    {
+      "id": "Q003",
+      "category": "date_predicates",
+      "difficulty": "intermediate",
+      "description": "Filter orders by calendar day using a function on the indexed timestamp.",
+      "sql": "SELECT order_id FROM orders WHERE DATE(order_date) = DATE '2024-03-15'"
+    },
+    {
+      "id": "Q004",
+      "category": "date_predicates",
+      "difficulty": "easy",
+      "description": "Filter an indexed timestamp using a half-open date range.",
+      "sql": "SELECT order_id, order_date FROM orders WHERE order_date >= TIMESTAMPTZ '2024-03-15 00:00:00+00' AND order_date < TIMESTAMPTZ '2024-03-16 00:00:00+00' ORDER BY order_date"
+    },
+    {
+      "id": "Q005",
+      "category": "joins",
+      "difficulty": "easy",
+      "description": "Join orders to customers and filter by customer region.",
+      "sql": "SELECT o.order_id, o.status, c.region FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE c.region = 'west' LIMIT 100"
+    },
+    {
+      "id": "Q006",
+      "category": "joins",
+      "difficulty": "intermediate",
+      "description": "Join order items to products and return line item values.",
+      "sql": "SELECT oi.order_id, p.category_id, oi.quantity, oi.unit_price FROM order_items oi JOIN products p ON p.product_id = oi.product_id WHERE p.active = TRUE LIMIT 100"
+    },
+    {
+      "id": "Q007",
+      "category": "aggregations",
+      "difficulty": "easy",
+      "description": "Count orders and total revenue by status.",
+      "sql": "SELECT status, COUNT(*) AS order_count, SUM(total_amount) AS revenue FROM orders GROUP BY status ORDER BY status"
+    },
+    {
+      "id": "Q008",
+      "category": "aggregations",
+      "difficulty": "intermediate",
+      "description": "Aggregate monthly order counts and revenue.",
+      "sql": "SELECT EXTRACT(YEAR FROM order_date) AS order_year, EXTRACT(MONTH FROM order_date) AS order_month, COUNT(*) AS order_count, SUM(total_amount) AS revenue FROM orders GROUP BY EXTRACT(YEAR FROM order_date), EXTRACT(MONTH FROM order_date) ORDER BY order_year, order_month"
+    },
+    {
+      "id": "Q009",
+      "category": "sorting",
+      "difficulty": "easy",
+      "description": "Return the highest value orders.",
+      "sql": "SELECT order_id, customer_id, total_amount FROM orders ORDER BY total_amount DESC, order_id LIMIT 50"
+    },
+    {
+      "id": "Q010",
+      "category": "sorting",
+      "difficulty": "intermediate",
+      "description": "Return the most frequently purchased products.",
+      "sql": "SELECT product_id, SUM(quantity) AS units_sold FROM order_items GROUP BY product_id ORDER BY units_sold DESC, product_id LIMIT 25"
+    },
+    {
+      "id": "Q011",
+      "category": "subqueries",
+      "difficulty": "hard",
+      "description": "Find customers whose order count exceeds the average per-customer order count.",
+      "sql": "SELECT customer_id, COUNT(*) AS order_count FROM orders GROUP BY customer_id HAVING COUNT(*) > (SELECT AVG(order_count) FROM (SELECT COUNT(*) AS order_count FROM orders GROUP BY customer_id) customer_counts) ORDER BY order_count DESC LIMIT 100"
+    },
+    {
+      "id": "Q012",
+      "category": "subqueries",
+      "difficulty": "intermediate",
+      "description": "Find products that have at least one order item using EXISTS.",
+      "sql": "SELECT p.product_id, p.name FROM products p WHERE EXISTS (SELECT 1 FROM order_items oi WHERE oi.product_id = p.product_id) ORDER BY p.product_id LIMIT 100"
+    },
+    {
+      "id": "Q013",
+      "category": "filters",
+      "difficulty": "intermediate",
+      "expected_behavior": "potential_filter_rewrite",
+      "description": "Filter orders using status and an indexed customer identifier.",
+      "sql": "SELECT order_id, order_date, total_amount FROM orders WHERE customer_id = 42 AND status = 'paid' ORDER BY order_date DESC LIMIT 50"
+    },
+    {
+      "id": "Q014",
+      "category": "date_predicates",
+      "difficulty": "intermediate",
+      "expected_behavior": "potential_range_rewrite",
+      "description": "Filter an indexed timestamp with a half-open daily interval and a status predicate.",
+      "sql": "SELECT order_id, total_amount FROM orders WHERE order_date >= TIMESTAMPTZ '2025-01-01 00:00:00+00' AND order_date < TIMESTAMPTZ '2025-01-02 00:00:00+00' AND status IN ('paid', 'shipped')"
+    },
+    {
+      "id": "Q015",
+      "category": "joins",
+      "difficulty": "hard",
+      "expected_behavior": "potential_join_optimisation",
+      "description": "Join orders, line items, and products before grouping revenue by category.",
+      "sql": "SELECT p.category_id, SUM(oi.quantity * oi.unit_price) AS item_revenue FROM orders o JOIN order_items oi ON oi.order_id = o.order_id JOIN products p ON p.product_id = oi.product_id WHERE o.status = 'paid' GROUP BY p.category_id ORDER BY item_revenue DESC"
+    },
+    {
+      "id": "Q016",
+      "category": "date_predicates",
+      "difficulty": "intermediate",
+      "expected_behavior": "no_change_expected",
+      "description": "Use a CTE to prefilter recent orders with a direct timestamp range.",
+      "sql": "WITH recent_orders AS (SELECT order_id, customer_id, total_amount FROM orders WHERE order_date >= TIMESTAMPTZ '2025-01-01 00:00:00+00') SELECT customer_id, COUNT(*) AS order_count, SUM(total_amount) AS revenue FROM recent_orders GROUP BY customer_id ORDER BY revenue DESC LIMIT 50"
+    },
+    {
+      "id": "Q017",
+      "category": "aggregations",
+      "difficulty": "intermediate",
+      "expected_behavior": "no_change_expected",
+      "description": "Aggregate and filter customers with more than ten orders.",
+      "sql": "SELECT customer_id, COUNT(*) AS order_count, AVG(total_amount) AS average_order FROM orders GROUP BY customer_id HAVING COUNT(*) > 10 ORDER BY order_count DESC LIMIT 100"
+    },
+    {
+      "id": "Q018",
+      "category": "subqueries",
+      "difficulty": "intermediate",
+      "expected_behavior": "potential_join_optimisation",
+      "description": "Filter products by category membership in a category subquery.",
+      "sql": "SELECT product_id, name, unit_price FROM products WHERE category_id IN (SELECT category_id FROM categories WHERE name LIKE 'category_0%') ORDER BY product_id LIMIT 100"
+    },
+    {
+      "id": "Q019",
+      "category": "filters",
+      "difficulty": "easy",
+      "expected_behavior": "no_change_expected",
+      "description": "Apply multiple predicates to active products within a price range.",
+      "sql": "SELECT product_id, category_id, unit_price FROM products WHERE active = TRUE AND unit_price >= 100 AND unit_price < 250 AND category_id = 3 ORDER BY unit_price DESC LIMIT 50"
+    },
+    {
+      "id": "Q020",
+      "category": "joins",
+      "difficulty": "intermediate",
+      "expected_behavior": "no_change_expected",
+      "description": "Use the indexed customer key to retrieve recent orders for one customer.",
+      "sql": "SELECT o.order_id, o.order_date, o.status FROM customers c JOIN orders o ON o.customer_id = c.customer_id WHERE c.customer_id = 100 AND o.order_date >= TIMESTAMPTZ '2025-01-01 00:00:00+00' ORDER BY o.order_date DESC"
+    },
+    {
+      "id": "Q021",
+      "category": "filters",
+      "difficulty": "easy",
+      "expected_behavior": "no_change_expected",
+      "description": "Filter orders using the existing status index.",
+      "sql": "SELECT order_id, customer_id, total_amount FROM orders WHERE status = 'cancelled' ORDER BY order_id LIMIT 100"
+    },
+    {
+      "id": "Q022",
+      "category": "subqueries",
+      "difficulty": "hard",
+      "expected_behavior": "potential_join_optimisation",
+      "description": "Use a correlated EXISTS subquery to find customers with shipped orders.",
+      "sql": "SELECT c.customer_id, c.region FROM customers c WHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id AND o.status = 'shipped') ORDER BY c.customer_id LIMIT 100"
+    },
+    {
+      "id": "Q023",
+      "category": "sorting",
+      "difficulty": "easy",
+      "expected_behavior": "no_change_expected",
+      "description": "Sort by the indexed order timestamp and limit the output.",
+      "sql": "SELECT order_id, order_date FROM orders WHERE order_date >= TIMESTAMPTZ '2025-06-01 00:00:00+00' ORDER BY order_date LIMIT 100"
+    },
+    {
+      "id": "Q024",
+      "category": "sorting",
+      "difficulty": "easy",
+      "expected_behavior": "no_change_expected",
+      "description": "Read one order by its primary key.",
+      "sql": "SELECT order_id, customer_id, status, total_amount FROM orders WHERE order_id = 50000"
+    },
+    {
+      "id": "Q025",
+      "category": "aggregations",
+      "difficulty": "hard",
+      "expected_behavior": "potential_filter_rewrite",
+      "description": "Aggregate line item quantities by product and filter groups with HAVING.",
+      "sql": "SELECT product_id, SUM(quantity) AS total_units, COUNT(*) AS line_count FROM order_items GROUP BY product_id HAVING SUM(quantity) >= 100 ORDER BY total_units DESC LIMIT 100"
+    }
+  ]
+}
